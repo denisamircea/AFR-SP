@@ -1,16 +1,176 @@
 {
-  "_comment": "Per-field decision table produced by the joint STRIDE/LINDDUN pass (Phase 2). The Privacy Linter (Phase 4) reads the 'drop' entries as its rule set.",
+  "_comment": "Per-field decision table produced by the joint STRIDE/LINDDUN pass (Phase 2). The Privacy Linter (Phase 4) reads the 'drop' entries of 'fields' as its rule set; the Schema Conformance Test reads 'events.ota'.",
   "fields": {
-    "user_name":  {"decision": "drop", "aliases": ["username", "full_name", "first_name", "last_name"]},
-    "user_email": {"decision": "drop", "aliases": ["email", "e_mail"]},
-    "patient_id": {"decision": "drop", "aliases": ["patientid", "patient"]},
-    "src_ip":     {"decision": "drop", "aliases": ["ip", "ip_addr", "client_ip", "remote_ip"]},
-    "mac":        {"decision": "drop", "aliases": ["mac_addr", "dev_mac"]},
-    "gps":        {"decision": "drop", "aliases": ["lat", "lon", "location", "coords"]},
-    "temp_c":     {"decision": "keep"},
-    "hr_bpm":     {"decision": "hash"},
-    "batt_pct":   {"decision": "keep"},
-    "rssi_dbm":   {"decision": "keep"},
-    "uptime_s":   {"decision": "keep"}
+    "user_name": {
+      "decision": "drop",
+      "aliases": [
+        "username",
+        "full_name",
+        "first_name",
+        "last_name"
+      ]
+    },
+    "user_email": {
+      "decision": "drop",
+      "aliases": [
+        "email",
+        "e_mail"
+      ]
+    },
+    "patient_id": {
+      "decision": "drop",
+      "aliases": [
+        "patientid",
+        "patient"
+      ]
+    },
+    "src_ip": {
+      "decision": "drop",
+      "aliases": [
+        "ip",
+        "ip_addr",
+        "client_ip",
+        "remote_ip"
+      ]
+    },
+    "mac": {
+      "decision": "drop",
+      "aliases": [
+        "mac_addr",
+        "dev_mac"
+      ]
+    },
+    "gps": {
+      "decision": "drop",
+      "aliases": [
+        "lat",
+        "lon",
+        "location",
+        "coords"
+      ]
+    },
+    "temp_c": {
+      "decision": "keep"
+    },
+    "hr_bpm": {
+      "decision": "hash"
+    },
+    "batt_pct": {
+      "decision": "keep"
+    },
+    "rssi_dbm": {
+      "decision": "keep"
+    },
+    "uptime_s": {
+      "decision": "keep"
+    }
+  },
+  "events": {
+    "ota": {
+      "forensic_user_story": "As an investigator I need to know whether a firmware update was attempted, whether it was accepted, and which image it carried, so that I can reconstruct an update-based compromise.",
+      "record_type": {
+        "installed": 3,
+        "rejected": 4
+      },
+      "external_information_for_statehash": "K_SE from the escrow agent (K_SH is derived from it) and the update server's release manifest (version, image digest) of the device",
+      "fields": {
+        "event_type_and_outcome": {
+          "decision": "keep",
+          "stride": "R, T",
+          "linddun": "none",
+          "why": "Needed in clear so that a rejected attempt can be told from an installed image without any key; the outcome is not personal data."
+        },
+        "timestamp": {
+          "decision": "keep",
+          "stride": "R, T",
+          "linddun": "L (accepted residual linkability)",
+          "why": "Ordering and time of the attempt; the only residual quasi-identifier in the record."
+        },
+        "fw_from": {
+          "decision": "hash",
+          "stride": "I",
+          "linddun": "none",
+          "why": "A firmware version in clear would tell anyone who reads a leaked log which devices run a vulnerable version."
+        },
+        "image_sha256": {
+          "decision": "hash",
+          "stride": "T, E, I",
+          "linddun": "none",
+          "why": "Binds the record to one image; in clear it would fingerprint the firmware."
+        },
+        "outcome": {
+          "decision": "hash",
+          "stride": "T",
+          "linddun": "none",
+          "why": "Binds the type byte to the hashed state."
+        },
+        "user_name": {
+          "decision": "drop",
+          "stride": "I",
+          "linddun": "I, Dc",
+          "why": "Identifies the person who triggered the update."
+        },
+        "user_email": {
+          "decision": "drop",
+          "stride": "I",
+          "linddun": "I, Dc",
+          "why": "Direct identifier."
+        },
+        "patient_id": {
+          "decision": "drop",
+          "stride": "I",
+          "linddun": "I, Dc",
+          "why": "Direct identifier, health context."
+        },
+        "src_ip": {
+          "decision": "drop",
+          "stride": "I",
+          "linddun": "L, I",
+          "why": "Network identifier."
+        },
+        "mac": {
+          "decision": "drop",
+          "stride": "I",
+          "linddun": "L, I",
+          "why": "Persistent device identifier."
+        },
+        "gps": {
+          "decision": "drop",
+          "stride": "I",
+          "linddun": "I, Dc",
+          "why": "Location."
+        },
+        "temp_c": {
+          "decision": "drop",
+          "stride": "-",
+          "linddun": "Nc (data minimisation)",
+          "why": "Not evidence for this story."
+        },
+        "hr_bpm": {
+          "decision": "drop",
+          "stride": "-",
+          "linddun": "Nc, Dc",
+          "why": "Health data; not evidence for this story."
+        },
+        "batt_pct": {
+          "decision": "drop",
+          "stride": "-",
+          "linddun": "Nc",
+          "why": "Not evidence for this story."
+        },
+        "rssi_dbm": {
+          "decision": "drop",
+          "stride": "-",
+          "linddun": "Nc",
+          "why": "Not evidence for this story."
+        },
+        "uptime_s": {
+          "decision": "drop",
+          "stride": "-",
+          "linddun": "Nc",
+          "why": "Not evidence for this story."
+        }
+      }
+    }
   }
 }

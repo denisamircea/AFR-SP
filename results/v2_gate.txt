@@ -1,0 +1,12 @@
+Sprint 1 (sprint1_ok.py): GATE PASSED   [lint 0.36 ms, integrity 31.8 ms, conformance 0.2 ms]
+Sprint 2 (sprint2_bug.py): GATE FAILED   [lint 0.41 ms, integrity 17.0 ms, conformance 0.2 ms]
+     line 5 [R1] PII field ['user_email'] passed to log call
+Sprint 3 (sprint3_fix.py): GATE PASSED   [lint 0.18 ms, integrity 16.8 ms, conformance 0.1 ms]
+Schema Conformance Test on a mutant logger that hashes user_email: CAUGHT  {'hash_input_equals_schema_hash_fields': False, 'no_drop_field_in_stored_bytes': False, 'rejected_differs_from_installed': True, 'statehash_recomputable_from_manifest': False}
+
+Linter evaluation on 20 labelled snippets
+  direct violations detected : 10/10
+  clean snippets flagged     : 0/8  []
+  indirect violations found  : 0/2  (missed: ['PII hidden behind a helper', 'PII built in a variable first'])
+
+wrote gate_results.json

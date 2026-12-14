@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """
-AFR-SP CI/CD gate (Phase 4) -- two checks, one exit code.
+AFR-SP CI/CD gate (Phase 4) -- three checks, one exit code.
 
   1. Privacy Linter: static check (Python ast) that no logging/print call receives a field the
      Phase-2 schema marks as 'drop' (PII), a literal e-mail/IPv4, or a whole payload object.
-  2. Forensic Admissibility Test: logs a short trace with the AFR-SP logger (afrsp_poc.py),
+  2. Log Integrity Verification Test: logs a short trace with the AFR-SP logger (afrsp_poc.py),
      checks that the clean chain verifies and that an altered and a deleted record are reported.
+     (It checks integrity only; it says nothing about admissibility in court.)
+  3. Schema Conformance Test (OTA): checks that the logger implements the per-field decision table of
+     schema.json for OTA events: the StateHash input is exactly the 'hash' fields, no 'drop' field reaches the
+     stored 90 bytes, an installed and a rejected update differ in the record type, and the investigator can
+     recompute the StateHash from the release manifest. A mutant logger that hashes a PII field must fail it.
 
 Usage:
   python3 afrsp_gate.py --target path/to/file_or_dir   # run the gate on code, exit 1 if it fails
@@ -43,21 +48,21 @@ def scan_expr(n, pii, out, line):
     if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "state_hash":
         return
     if isinstance(n, ast.Name):
-        if n.id.lower() in pii: out.append((line, "R1", f"personal field '{n.id}' passed to log call"))
+        if n.id.lower() in pii: out.append((line, "R1", f"PII field '{n.id}' passed to log call"))
         elif n.id in WHOLE_OBJECTS: out.append((line, "R3", f"whole object '{n.id}' passed to log call"))
     elif isinstance(n, ast.Attribute):
-        if n.attr.lower() in pii: out.append((line, "R1", f"personal field '.{n.attr}' passed to log call"))
+        if n.attr.lower() in pii: out.append((line, "R1", f"PII field '.{n.attr}' passed to log call"))
         if isinstance(n.value, ast.Name): return          # reading.temp_c: a single field, not the whole object
     elif isinstance(n, ast.Subscript):
         k = n.slice
         if isinstance(k, ast.Constant) and isinstance(k.value, str):
             if k.value.lower() in pii:
-                out.append((line, "R1", f"personal field ['{k.value}'] passed to log call"))
+                out.append((line, "R1", f"PII field ['{k.value}'] passed to log call"))
             if isinstance(n.value, ast.Name): return      # reading["temp_c"]: a single field, not the whole object
     elif isinstance(n, ast.Dict):
         for k in n.keys:
             if isinstance(k, ast.Constant) and isinstance(k.value, str) and k.value.lower() in pii:
-                out.append((line, "R1", f"personal field key '{k.value}' in log call"))
+                out.append((line, "R1", f"PII field key '{k.value}' in log call"))
     elif isinstance(n, ast.Constant) and isinstance(n.value, str):
         if EMAIL.search(n.value): out.append((line, "R2", "literal e-mail address in log call"))
         if IPV4.search(n.value): out.append((line, "R2", "literal IPv4 address in log call"))
@@ -72,7 +77,7 @@ def lint_source(src, pii):
                 scan_expr(a, pii, out, n.lineno)
             for k in n.keywords:
                 if k.arg and k.arg.lower() in pii:
-                    out.append((n.lineno, "R1", f"personal field keyword '{k.arg}' in log call"))
+                    out.append((n.lineno, "R1", f"PII field keyword '{k.arg}' in log call"))
     return sorted(set(out))
 
 def lint_path(target, pii):
@@ -83,14 +88,14 @@ def lint_path(target, pii):
             res.append((str(f.name), ln, rule, msg))
     return res
 
-def admissibility(n=600, seed=11):
+def integrity_test(n=600, seed=11):
     import afrsp_poc as P
     rng = random.Random(seed); t0 = 1_767_225_600
-    enc = P.Enclave(seed); node = P.Node(enc); recs, cps = [], []
+    enc = P.Enclave(seed); node = P.Node(enc)
     for i in range(n):
         node.log(P.raw_event(i, rng, t0), (t0 + i) * 1_000_000)
-        if (i + 1) % P.CHECKPOINT_EVERY == 0:
-            b, cp = node.flush((t0 + i) * 1_000_000); recs += b; cps.append(cp)
+    node.force_close((t0 + n) * 1_000_000)
+    recs, cps = node.upload()
     k, pk = enc.escrow_key(), enc.pk
     clean = not P.verify(recs, cps, k, pk)
     r = list(recs); b = bytearray(r[100]); b[30] ^= 1; r[100] = bytes(b)
@@ -99,13 +104,50 @@ def admissibility(n=600, seed=11):
     return dict(events=n, clean_chain_verifies=clean, altered_detected=altered, deleted_detected=deleted,
                 passed=clean and altered and deleted)
 
+def ota_conformance(classify_fn=None, seed=5):
+    """Schema Conformance Test for the OTA story (see schema.json, events.ota)."""
+    import hashlib, hmac as _h
+    import afrsp_poc as P
+    classify_fn = classify_fn or P.classify
+    sch = json.load(open(HERE / "schema.json"))["events"]["ota"]
+    want = {f for f, d in sch["fields"].items() if d["decision"] == "hash"}
+    ok_ev = dict(P.raw_event(0, random.Random(seed), 1_767_225_600)); bad_ev = dict(ok_ev)
+    for ev, signed in ((ok_ev, True), (bad_ev, False)):
+        ev["event"] = "ota"; ev["ota"] = {"image_sha256": P.RELEASES[1][1] if signed else hashlib.sha256(b"x").hexdigest(), "signed": signed}
+    sentinel = {"user_name": "ZZ-SENTINEL-NAME", "user_email": "zz-sentinel@example.org", "patient_id": "P-ZZ0000",
+                "src_ip": "10.99.99.99", "mac": "de:ad:be:ef:00:01", "gps": [44.123456, 26.654321]}
+    ok_ev.update(sentinel); bad_ev.update(sentinel)
+    t_ok, sb_ok = classify_fn(ok_ev); t_bad, sb_bad = classify_fn(bad_ev)
+    keys = set(json.loads(sb_ok))
+    enc = P.Enclave(seed); rec, _ = enc.append(t_ok, 0, 1, sb_ok)
+    leaked = any(str(v).encode() in sb_ok or str(v).encode() in rec for v in sentinel.values() for v in (v if isinstance(v, list) else [v]))
+    k_sh = P.derive_k_sh(enc.escrow_key())
+    cand = P.canon({"fw_from": ok_ev["fw"], "image_sha256": P.RELEASES[1][1], "outcome": "installed"})
+    recomputed = _h.new(k_sh, cand, hashlib.sha256).digest() == P.parse_rec(rec)["sh"]
+    checks = dict(hash_input_equals_schema_hash_fields=(keys == want), no_drop_field_in_stored_bytes=not leaked,
+                  rejected_differs_from_installed=(t_ok == P.EV_OTA and t_bad == P.EV_OTA_REJECT),
+                  statehash_recomputable_from_manifest=recomputed)
+    return dict(checks=checks, passed=all(checks.values()))
+
 def run_gate(target, pii):
     t = time.perf_counter()
     viol = lint_path(target, pii); lint_s = time.perf_counter() - t
-    t = time.perf_counter(); adm = admissibility(); adm_s = time.perf_counter() - t
-    return dict(target=os.path.relpath(str(target), str(HERE)), violations=viol, lint_passed=not viol, admissibility=adm,
-                passed=(not viol) and adm["passed"], lint_ms=round(lint_s * 1000, 2),
-                admissibility_ms=round(adm_s * 1000, 1))
+    t = time.perf_counter(); itg = integrity_test(); itg_s = time.perf_counter() - t
+    t = time.perf_counter(); cf = ota_conformance(); cf_s = time.perf_counter() - t
+    return dict(target=os.path.relpath(str(target), str(HERE)), violations=viol, lint_passed=not viol, integrity=itg,
+                conformance=cf, passed=(not viol) and itg["passed"] and cf["passed"], lint_ms=round(lint_s * 1000, 2),
+                integrity_ms=round(itg_s * 1000, 1), conformance_ms=round(cf_s * 1000, 1))
+
+def mutant_check():
+    """The conformance test must catch a logger that puts a PII field into the OTA StateHash input."""
+    import afrsp_poc as P
+    def leaky(raw):
+        t, sb = P.classify(raw)
+        if raw["event"] == "ota":
+            d = json.loads(sb); d["user_email"] = raw["user_email"]; sb = P.canon(d)
+        return t, sb
+    r = ota_conformance(leaky)
+    return dict(mutant_caught=not r["passed"], checks=r["checks"])
 
 # ---------------------------------------------------------------- labelled snippets for linter evaluation
 VIOLATING_DIRECT = [
@@ -118,7 +160,7 @@ VIOLATING_DIRECT = [
     ('whole payload object',               'logger.info(payload)'),
     ('GPS attribute',                      'logger.info(f"pos {user.gps}")'),
     ('literal IPv4 address',               'logger.info("from 10.2.3.4")'),
-    ('print of personal field',            'print(user_email)'),
+    ('print of PII field',            'print(user_email)'),
 ]
 CLEAN = [
     ('event id + state hash',              'logger.info(f"event {event_id} state {state_hash(reading)}")'),
@@ -153,15 +195,18 @@ def main():
     if a.target:
         r = run_gate(a.target, pii); results["gate"] = r
         for f, ln, rule, msg in r["violations"]: print(f"  {f}:{ln} [{rule}] {msg}")
-        print(f"GATE {'PASSED' if r['passed'] else 'FAILED'}  (lint {r['lint_ms']} ms, admissibility {r['admissibility_ms']} ms)")
+        print(f"GATE {'PASSED' if r['passed'] else 'FAILED'}  (lint {r['lint_ms']} ms, integrity {r['integrity_ms']} ms, conformance {r['conformance_ms']} ms)")
         sys.exit(0 if r["passed"] else 1)
     if a.demo or a.all:
         results["sprints"] = []
         for i, f in enumerate(sorted((HERE / "demo").glob("sprint*.py")), 1):
             r = run_gate(f, pii); results["sprints"].append(r)
             print(f"Sprint {i} ({f.name}): GATE {'PASSED' if r['passed'] else 'FAILED'}   "
-                  f"[lint {r['lint_ms']} ms, admissibility {r['admissibility_ms']} ms]")
+                  f"[lint {r['lint_ms']} ms, integrity {r['integrity_ms']} ms, conformance {r['conformance_ms']} ms]")
             for _, ln, rule, msg in r["violations"]: print(f"     line {ln} [{rule}] {msg}")
+    if a.demo or a.all:
+        results["conformance_mutant"] = m = mutant_check()
+        print(f"Schema Conformance Test on a mutant logger that hashes user_email: {'CAUGHT' if m['mutant_caught'] else 'MISSED'}  {m['checks']}")
     if a.eval or a.all:
         results["linter_eval"] = e = evaluate(pii)
         print(f"\nLinter evaluation on {e['direct_total'] + e['clean_total'] + e['indirect_total']} labelled snippets")

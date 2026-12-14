@@ -1,0 +1,297 @@
+{
+  "version": 2,
+  "platform": {
+    "cpu": "arm",
+    "python": "3.13.18",
+    "openssl": "OpenSSL 3.5.9 29 Sep 2026",
+    "os": "macOS-26.1-arm64-arm-64bit-Mach-O"
+  },
+  "events": 86400,
+  "checkpoint_every": 60,
+  "raw": {
+    "mean_bytes": 422.3,
+    "min": 405,
+    "max": 531,
+    "total_bytes": 36485543
+  },
+  "afr": {
+    "record_bytes": 90,
+    "total_record_bytes": 7776000,
+    "checkpoint_bytes": 184,
+    "checkpoints": 1440,
+    "total_with_checkpoints": 8040960
+  },
+  "reduction_records_pct": 78.69,
+  "reduction_with_cp_pct": 77.96,
+  "pii": {
+    "distinct_pii_values": 370537,
+    "occurrences_in_output": 0
+  },
+  "stored_fields": {
+    "records": 86400,
+    "malformed": 0,
+    "bytes_per_record_accounted": 90,
+    "fields": "version, type, seq, mode, payload_len, epoch, reserved, EventID, timestamp, StateHash, HMAC tag",
+    "events_by_type": {
+      "1": 82959,
+      "2": 3363,
+      "3": 40,
+      "4": 38
+    },
+    "distinct_exact_timestamps": 86400,
+    "statehash_values": 86366,
+    "statehash_values_seen_more_than_once": 6,
+    "records_sharing_a_statehash": 40
+  },
+  "latency_us": {
+    "median": 6.58,
+    "p99": 10.79,
+    "max": 108.75,
+    "mean": 6.79,
+    "note": "events that did not close a window"
+  },
+  "window_closing_event_us": {
+    "median": 56.1,
+    "p99": 72.1,
+    "note": "event that triggered the checkpoint: append + Merkle + Ed25519 + sealing"
+  },
+  "mean_us_per_event_all": 7.63,
+  "verify_full_trace_s": 0.408,
+  "verify_public_full_trace_s": 0.303,
+  "baseline_findings": [],
+  "baseline_findings_public": [],
+  "ota": {
+    "ota_events": 78,
+    "type_matches_outcome": 78,
+    "installed": 40,
+    "installed_identified": 40,
+    "rejected": 38,
+    "rejected_flagged_unknown_image": 38,
+    "rejected_matched_when_digest_is_captured": 38,
+    "unkeyed_hash_dictionary_recovered": 40,
+    "keyed_hash_dictionary_recovered": 0
+  },
+  "design_tests": [
+    {
+      "test": "Altered record, checked by a third party WITHOUT K_SE",
+      "attacker": "A1",
+      "detected": true,
+      "expected_detect": true,
+      "how": "Merkle root over SHA-256(E_t)"
+    },
+    {
+      "test": "Clean log, third party WITHOUT K_SE",
+      "attacker": "-",
+      "detected": true,
+      "expected_detect": true,
+      "how": "no alerts expected (reported as 'detected' = verifies clean)"
+    },
+    {
+      "test": "Inclusion proof of ONE record against the signed checkpoint (no K_SE, no other records)",
+      "attacker": "-",
+      "detected": true,
+      "expected_detect": true,
+      "how": "proof = 6 hashes = 192 B instead of a 60-record window of 5400 B"
+    },
+    {
+      "test": "Same proof for an altered record is rejected",
+      "attacker": "A1",
+      "detected": true,
+      "expected_detect": true,
+      "how": ""
+    },
+    {
+      "test": "Newest checkpoint deleted on the node before upload (A1): collector data alone",
+      "attacker": "A1",
+      "detected": false,
+      "expected_detect": false,
+      "how": "nothing detectable from the uploaded data alone"
+    },
+    {
+      "test": "... same, with a challenge-response attestation of the head",
+      "attacker": "A1",
+      "detected": true,
+      "expected_detect": true,
+      "how": "signed (checkpoint no., seq, chain head) bound to a nonce"
+    },
+    {
+      "test": "... same, detected when the next checkpoint arrives",
+      "attacker": "A1",
+      "detected": true,
+      "expected_detect": true,
+      "how": "prev-hash link of the next checkpoint"
+    },
+    {
+      "test": "Window records deleted, checkpoint kept, no overflow marker (A1)",
+      "attacker": "A1",
+      "detected": true,
+      "expected_detect": true,
+      "how": "checkpoint covers records that are not there; not declared by a chained marker"
+    },
+    {
+      "test": "Firmware never calls checkpoint(): the enclave still closes every window",
+      "attacker": "A2",
+      "detected": true,
+      "expected_detect": true,
+      "how": "10 checkpoints for 600 events with M = 60"
+    },
+    {
+      "test": "Firmware uploads records but drops the checkpoints",
+      "attacker": "A2",
+      "detected": true,
+      "expected_detect": true,
+      "how": "records not covered by any checkpoint"
+    },
+    {
+      "test": "Firmware goes silent (no append, no upload)",
+      "attacker": "A2",
+      "detected": true,
+      "expected_detect": true,
+      "how": "collector timeout on the newest signed checkpoint (cannot be told apart from an outage)"
+    },
+    {
+      "test": "Secure timer issues a signed heartbeat during the silence; chain still verifies",
+      "attacker": "-",
+      "detected": true,
+      "expected_detect": true,
+      "how": "an empty window is signed and linked like any other"
+    },
+    {
+      "test": "Restart after power loss with an open window: chain continues, boot recorded, epoch + 1",
+      "attacker": "-",
+      "detected": true,
+      "expected_detect": true,
+      "how": "alerts=0; notes: epoch 1: 20 record(s) after the last checkpoint (reset); HMAC chain verified"
+    },
+    {
+      "test": "Rollback: A1 replaces the sealed state with an older copy",
+      "attacker": "A1",
+      "detected": true,
+      "expected_detect": true,
+      "how": "sealed counter 16 < hardware counter 25"
+    },
+    {
+      "test": "Sealed state deleted (counter > 0)",
+      "attacker": "A1",
+      "detected": true,
+      "expected_detect": true,
+      "how": "enclave refuses to continue: fail-closed"
+    },
+    {
+      "test": "Recovery after a 120-minute outage on a 256 KiB ring: loss declared, bounded and authenticated",
+      "attacker": "-",
+      "detected": true,
+      "expected_detect": true,
+      "how": "4620 records dropped, 77 windows declared lost, 122 checkpoints kept; alerts=0",
+      "records_dropped": 4620,
+      "windows_declared_lost": 77
+    }
+  ],
+  "tamper": [
+    {
+      "scenario": "Alter one historical record (StateHash byte)",
+      "attacker": "A1",
+      "detected": true,
+      "expected_detect": true,
+      "finding": "seq 1234: HMAC mismatch (altered/forged/reordered)"
+    },
+    {
+      "scenario": "Alter timestamp of one record",
+      "attacker": "A1",
+      "detected": true,
+      "expected_detect": true,
+      "finding": "seq 1234: HMAC mismatch (altered/forged/reordered)"
+    },
+    {
+      "scenario": "Delete one record from the middle",
+      "attacker": "A1",
+      "detected": true,
+      "expected_detect": true,
+      "finding": "checkpoint 20: 1 record(s) missing (seq 1234..1234)"
+    },
+    {
+      "scenario": "Swap (reorder) two adjacent records",
+      "attacker": "A1",
+      "detected": true,
+      "expected_detect": true,
+      "finding": "records out of order"
+    },
+    {
+      "scenario": "Replay/duplicate an earlier record",
+      "attacker": "A1",
+      "detected": true,
+      "expected_detect": true,
+      "finding": "duplicate record epoch 1 seq 1229"
+    },
+    {
+      "scenario": "Insert a forged record (random HMAC)",
+      "attacker": "A1",
+      "detected": true,
+      "expected_detect": true,
+      "finding": "duplicate record epoch 1 seq 1234"
+    },
+    {
+      "scenario": "Truncate tail (last 30 records), checkpoint kept",
+      "attacker": "A1",
+      "detected": true,
+      "expected_detect": true,
+      "finding": "checkpoint 1439: 30 record(s) missing (seq 86370..86399)"
+    },
+    {
+      "scenario": "Delete entire log, checkpoints kept upstream",
+      "attacker": "A1",
+      "detected": true,
+      "expected_detect": true,
+      "finding": "checkpoint 0: 60 record(s) missing (seq 0..59)"
+    },
+    {
+      "scenario": "Roll back log to an older consistent snapshot",
+      "attacker": "A1",
+      "detected": true,
+      "expected_detect": true,
+      "finding": "checkpoint 720: 60 record(s) missing (seq 43200..43259)"
+    },
+    {
+      "scenario": "Rewrite an old record via the enclave append API",
+      "attacker": "A2",
+      "detected": true,
+      "expected_detect": true,
+      "finding": "records out of order"
+    },
+    {
+      "scenario": "Upstream deletes latest checkpoint + its records",
+      "attacker": "A3",
+      "detected": false,
+      "expected_detect": false,
+      "finding": "-"
+    },
+    {
+      "scenario": "  ... detected once the node's next checkpoint arrives",
+      "attacker": "A3",
+      "detected": true,
+      "expected_detect": true,
+      "finding": "checkpoint 1440: missing/replayed predecessor (expected #1439)"
+    },
+    {
+      "scenario": "Upstream deletes a middle checkpoint",
+      "attacker": "A3",
+      "detected": true,
+      "expected_detect": true,
+      "finding": "checkpoint 6: missing/replayed predecessor (expected #5)"
+    },
+    {
+      "scenario": "Upstream replays an old checkpoint",
+      "attacker": "A3",
+      "detected": true,
+      "expected_detect": true,
+      "finding": "checkpoint 3: missing/replayed predecessor (expected #10)"
+    },
+    {
+      "scenario": "Upstream edits a checkpoint root",
+      "attacker": "A3",
+      "detected": true,
+      "expected_detect": true,
+      "finding": "checkpoint 2: bad signature"
+    }
+  ]
+}

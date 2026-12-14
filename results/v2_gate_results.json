@@ -1,0 +1,108 @@
+{
+  "sprints": [
+    {
+      "target": "demo/sprint1_ok.py",
+      "violations": [],
+      "lint_passed": true,
+      "integrity": {
+        "events": 600,
+        "clean_chain_verifies": true,
+        "altered_detected": true,
+        "deleted_detected": true,
+        "passed": true
+      },
+      "conformance": {
+        "checks": {
+          "hash_input_equals_schema_hash_fields": true,
+          "no_drop_field_in_stored_bytes": true,
+          "rejected_differs_from_installed": true,
+          "statehash_recomputable_from_manifest": true
+        },
+        "passed": true
+      },
+      "passed": true,
+      "lint_ms": 0.36,
+      "integrity_ms": 31.8,
+      "conformance_ms": 0.2
+    },
+    {
+      "target": "demo/sprint2_bug.py",
+      "violations": [
+        [
+          "sprint2_bug.py",
+          5,
+          "R1",
+          "PII field ['user_email'] passed to log call"
+        ]
+      ],
+      "lint_passed": false,
+      "integrity": {
+        "events": 600,
+        "clean_chain_verifies": true,
+        "altered_detected": true,
+        "deleted_detected": true,
+        "passed": true
+      },
+      "conformance": {
+        "checks": {
+          "hash_input_equals_schema_hash_fields": true,
+          "no_drop_field_in_stored_bytes": true,
+          "rejected_differs_from_installed": true,
+          "statehash_recomputable_from_manifest": true
+        },
+        "passed": true
+      },
+      "passed": false,
+      "lint_ms": 0.41,
+      "integrity_ms": 17.0,
+      "conformance_ms": 0.2
+    },
+    {
+      "target": "demo/sprint3_fix.py",
+      "violations": [],
+      "lint_passed": true,
+      "integrity": {
+        "events": 600,
+        "clean_chain_verifies": true,
+        "altered_detected": true,
+        "deleted_detected": true,
+        "passed": true
+      },
+      "conformance": {
+        "checks": {
+          "hash_input_equals_schema_hash_fields": true,
+          "no_drop_field_in_stored_bytes": true,
+          "rejected_differs_from_installed": true,
+          "statehash_recomputable_from_manifest": true
+        },
+        "passed": true
+      },
+      "passed": true,
+      "lint_ms": 0.18,
+      "integrity_ms": 16.8,
+      "conformance_ms": 0.1
+    }
+  ],
+  "conformance_mutant": {
+    "mutant_caught": true,
+    "checks": {
+      "hash_input_equals_schema_hash_fields": false,
+      "no_drop_field_in_stored_bytes": false,
+      "rejected_differs_from_installed": true,
+      "statehash_recomputable_from_manifest": false
+    }
+  },
+  "linter_eval": {
+    "direct_total": 10,
+    "direct_detected": 10,
+    "clean_total": 8,
+    "false_positives": 0,
+    "indirect_total": 2,
+    "indirect_detected": 0,
+    "missed": [
+      "PII hidden behind a helper",
+      "PII built in a variable first"
+    ],
+    "false_positive_cases": []
+  }
+}

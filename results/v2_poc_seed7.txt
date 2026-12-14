@@ -1,0 +1,109 @@
+{
+  "version": 2,
+  "platform": {
+    "cpu": "arm",
+    "python": "3.13.18",
+    "openssl": "OpenSSL 3.5.9 29 Sep 2026",
+    "os": "macOS-26.1-arm64-arm-64bit-Mach-O"
+  },
+  "events": 86400,
+  "checkpoint_every": 60,
+  "raw": {
+    "mean_bytes": 422.4,
+    "min": 405,
+    "max": 531,
+    "total_bytes": 36491758
+  },
+  "afr": {
+    "record_bytes": 90,
+    "total_record_bytes": 7776000,
+    "checkpoint_bytes": 184,
+    "checkpoints": 1440,
+    "total_with_checkpoints": 8040960
+  },
+  "reduction_records_pct": 78.69,
+  "reduction_with_cp_pct": 77.96,
+  "pii": {
+    "distinct_pii_values": 370274,
+    "occurrences_in_output": 0
+  },
+  "stored_fields": {
+    "records": 86400,
+    "malformed": 0,
+    "bytes_per_record_accounted": 90,
+    "fields": "version, type, seq, mode, payload_len, epoch, reserved, EventID, timestamp, StateHash, HMAC tag",
+    "events_by_type": {
+      "1": 82874,
+      "2": 3438,
+      "3": 35,
+      "4": 53
+    },
+    "distinct_exact_timestamps": 86400,
+    "statehash_values": 86371,
+    "statehash_values_seen_more_than_once": 6,
+    "records_sharing_a_statehash": 35
+  },
+  "latency_us": {
+    "median": 6.46,
+    "p99": 9.38,
+    "max": 37.0,
+    "mean": 6.71,
+    "note": "events that did not close a window"
+  },
+  "window_closing_event_us": {
+    "median": 55.8,
+    "p99": 73.5,
+    "note": "event that triggered the checkpoint: append + Merkle + Ed25519 + sealing"
+  },
+  "mean_us_per_event_all": 7.56,
+  "verify_full_trace_s": 0.407,
+  "verify_public_full_trace_s": 0.303,
+  "baseline_findings": [],
+  "baseline_findings_public": [],
+  "ota": {
+    "ota_events": 88,
+    "type_matches_outcome": 88,
+    "installed": 35,
+    "installed_identified": 35,
+    "rejected": 53,
+    "rejected_flagged_unknown_image": 53,
+    "rejected_matched_when_digest_is_captured": 53,
+    "unkeyed_hash_dictionary_recovered": 35,
+    "keyed_hash_dictionary_recovered": 0
+  }
+}
+
+== tamper scenarios (A1 = storage, A2 = firmware, A3 = collector)
+[A1] Alter one historical record (StateHash byte)           detected=True   seq 1234: HMAC mismatch (altered/forged/reordered)
+[A1] Alter timestamp of one record                          detected=True   seq 1234: HMAC mismatch (altered/forged/reordered)
+[A1] Delete one record from the middle                      detected=True   checkpoint 20: 1 record(s) missing (seq 1234..1234)
+[A1] Swap (reorder) two adjacent records                    detected=True   records out of order
+[A1] Replay/duplicate an earlier record                     detected=True   duplicate record epoch 1 seq 1229
+[A1] Insert a forged record (random HMAC)                   detected=True   duplicate record epoch 1 seq 1234
+[A1] Truncate tail (last 30 records), checkpoint kept       detected=True   checkpoint 1439: 30 record(s) missing (seq 86370..86399)
+[A1] Delete entire log, checkpoints kept upstream           detected=True   checkpoint 0: 60 record(s) missing (seq 0..59)
+[A1] Roll back log to an older consistent snapshot          detected=True   checkpoint 720: 60 record(s) missing (seq 43200..43259)
+[A2] Rewrite an old record via the enclave append API       detected=True   records out of order
+[A3] Upstream deletes latest checkpoint + its records       detected=False  -
+[A3]   ... detected once the node's next checkpoint arrives detected=True   checkpoint 1440: missing/replayed predecessor (expected #1439)
+[A3] Upstream deletes a middle checkpoint                   detected=True   checkpoint 6: missing/replayed predecessor (expected #5)
+[A3] Upstream replays an old checkpoint                     detected=True   checkpoint 3: missing/replayed predecessor (expected #10)
+[A3] Upstream edits a checkpoint root                       detected=True   checkpoint 2: bad signature
+
+== design tests (who verifies what, checkpoints, restart, buffer)
+[A1] Altered record, checked by a third party WITHOUT K_SE                                        ok=True  Merkle root over SHA-256(E_t)
+[ -] Clean log, third party WITHOUT K_SE                                                          ok=True  no alerts expected (reported as 'detected' = verifies clean)
+[ -] Inclusion proof of ONE record against the signed checkpoint (no K_SE, no other records)      ok=True  proof = 6 hashes = 192 B instead of a 60-record window of 5400 B
+[A1] Same proof for an altered record is rejected                                                 ok=True  
+[A1] Newest checkpoint deleted on the node before upload (A1): collector data alone               ok=False nothing detectable from the uploaded data alone
+[A1] ... same, with a challenge-response attestation of the head                                  ok=True  signed (checkpoint no., seq, chain head) bound to a nonce
+[A1] ... same, detected when the next checkpoint arrives                                          ok=True  prev-hash link of the next checkpoint
+[A1] Window records deleted, checkpoint kept, no overflow marker (A1)                             ok=True  checkpoint covers records that are not there; not declared by a chained marker
+[A2] Firmware never calls checkpoint(): the enclave still closes every window                     ok=True  10 checkpoints for 600 events with M = 60
+[A2] Firmware uploads records but drops the checkpoints                                           ok=True  records not covered by any checkpoint
+[A2] Firmware goes silent (no append, no upload)                                                  ok=True  collector timeout on the newest signed checkpoint (cannot be told apart from an outage)
+[ -] Secure timer issues a signed heartbeat during the silence; chain still verifies              ok=True  an empty window is signed and linked like any other
+[ -] Restart after power loss with an open window: chain continues, boot recorded, epoch + 1      ok=True  alerts=0; notes: epoch 1: 20 record(s) after the last checkpoint (reset); HMAC chain verified
+[A1] Rollback: A1 replaces the sealed state with an older copy                                    ok=True  sealed counter 16 < hardware counter 25
+[A1] Sealed state deleted (counter > 0)                                                           ok=True  enclave refuses to continue: fail-closed
+[ -] Recovery after a 120-minute outage on a 256 KiB ring: loss declared, bounded and authenticated ok=True  4620 records dropped, 77 windows declared lost, 122 checkpoints kept; alerts=0

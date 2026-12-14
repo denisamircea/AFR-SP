@@ -1,0 +1,32 @@
+
+Trace: 86400 events, seed 7   (macOS-26.1-arm64-arm-64bit-Mach-O, Python 3.13.18)
+
+                                           RAW        SK      MASK       BIN    BIN+CP    AFR-SP
+bytes per record                         422.4     458.4     382.6      58.0      58.0      90.0
+volume, records only (MB/day)            36.49     39.60     33.06      5.01      5.01      7.78
+volume incl. checkpoints (MB/day)        36.49     39.60     33.06      5.01      5.28      8.04
+reduction vs RAW, records (%)             0.00     -8.52      9.41     86.27     86.27     78.69
+reduction vs RAW, incl. cp (%)            0.00     -8.52      9.41     86.27     85.54     77.96
+PII values stored (of 604800)           604800    604800         0         0         0         0
+latency median (us)                       3.38      5.12      4.96      4.21      4.62      6.71
+latency p99 (us)                          7.62      9.54      9.29      5.46      6.04      9.12
+
+Where the volume goes (MB/day): RAW 36.49 -> BIN 5.01 (binary format + StateHash: -31.48) -> BIN+CP 5.28 (signed checkpoints: +0.27) -> AFR-SP 8.04 (per-record HMAC chain: +2.76)
+Verification of the full day (s): SK 0.147, MASK 0.118, BIN 0.009, BIN+CP 0.187, AFR-SP 0.402
+Clean-log verification findings (must be 0): {'SK': 0, 'MASK': 0, 'BIN': 0, 'BIN_CP': 0, 'AFR_SP': 0}
+
+Tamper scenario (A1: storage attacker)          SK  MASK   BIN  BIN+CP  AFR-SP
+Alter one past record                          yes   yes    NO     yes     yes
+Delete one record                              yes   yes   yes     yes     yes
+Swap two adjacent records                      yes   yes   yes     yes     yes
+Duplicate (replay) a record                    yes   yes   yes     yes     yes
+Insert a forged record                         yes   yes   yes     yes     yes
+Truncate the last 30 records                    NO    NO    NO     yes     yes
+Delete the entire log                           NO    NO    NO     yes     yes
+Roll back to an older consistent copy           NO    NO    NO     yes     yes
+Alter a record written after the last checkpoint (power lost)   n/a   n/a    NO      NO     yes
+Detected                                       5/8  5/8  4/8    8/8    8/8
+Detected incl. the 9th scenario (BIN, BIN+CP, AFR-SP only)              4/9    8/9    9/9
+Out-of-model: chain key leaked, past record rewritten -> detected? SK yes, MASK NO, AFR-SP yes
+
+wrote compare_results.json

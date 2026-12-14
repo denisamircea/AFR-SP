@@ -1,0 +1,203 @@
+{
+  "platform": {
+    "machine": "arm64",
+    "system": "macOS-26.1-arm64-arm-64bit-Mach-O",
+    "python": "3.13.18"
+  },
+  "events": 86400,
+  "seed": 7,
+  "version": 2,
+  "RAW": {
+    "bytes_per_record": 422.4,
+    "mb_per_day": 36.49,
+    "mb_per_day_incl_checkpoints": 36.49,
+    "reduction_vs_raw_pct": 0.0,
+    "reduction_incl_checkpoints_pct": 0.0,
+    "pii_values_stored": 604800,
+    "pii_values_total": 604800,
+    "latency_us_median": 3.38,
+    "latency_us_p99": 7.62,
+    "latency_us_mean": 3.53
+  },
+  "SK": {
+    "bytes_per_record": 458.4,
+    "mb_per_day": 39.6,
+    "mb_per_day_incl_checkpoints": 39.6,
+    "reduction_vs_raw_pct": -8.52,
+    "reduction_incl_checkpoints_pct": -8.52,
+    "pii_values_stored": 604800,
+    "pii_values_total": 604800,
+    "latency_us_median": 5.12,
+    "latency_us_p99": 9.54,
+    "latency_us_mean": 5.3,
+    "verify_full_day_s": 0.147
+  },
+  "MASK": {
+    "bytes_per_record": 382.6,
+    "mb_per_day": 33.06,
+    "mb_per_day_incl_checkpoints": 33.06,
+    "reduction_vs_raw_pct": 9.41,
+    "reduction_incl_checkpoints_pct": 9.41,
+    "pii_values_stored": 0,
+    "pii_values_total": 604800,
+    "latency_us_median": 4.96,
+    "latency_us_p99": 9.29,
+    "latency_us_mean": 5.1,
+    "verify_full_day_s": 0.118
+  },
+  "BIN": {
+    "bytes_per_record": 58.0,
+    "mb_per_day": 5.01,
+    "mb_per_day_incl_checkpoints": 5.01,
+    "reduction_vs_raw_pct": 86.27,
+    "reduction_incl_checkpoints_pct": 86.27,
+    "pii_values_stored": 0,
+    "pii_values_total": 604800,
+    "latency_us_median": 4.21,
+    "latency_us_p99": 5.46,
+    "latency_us_mean": 4.28,
+    "verify_full_day_s": 0.009
+  },
+  "BIN+CP": {
+    "bytes_per_record": 58.0,
+    "mb_per_day": 5.01,
+    "mb_per_day_incl_checkpoints": 5.28,
+    "reduction_vs_raw_pct": 86.27,
+    "reduction_incl_checkpoints_pct": 85.54,
+    "pii_values_stored": 0,
+    "pii_values_total": 604800,
+    "latency_us_median": 4.62,
+    "latency_us_p99": 6.04,
+    "latency_us_mean": 4.72,
+    "checkpoint_bytes_total": 264960,
+    "latency_us_mean_incl_checkpoint": 5.53,
+    "window_closing_event_us_median": 52.6,
+    "verify_full_day_s": 0.187
+  },
+  "AFR-SP": {
+    "bytes_per_record": 90.0,
+    "mb_per_day": 7.78,
+    "mb_per_day_incl_checkpoints": 8.04,
+    "reduction_vs_raw_pct": 78.69,
+    "reduction_incl_checkpoints_pct": 77.96,
+    "pii_values_stored": 0,
+    "pii_values_total": 604800,
+    "latency_us_median": 6.71,
+    "latency_us_p99": 9.12,
+    "latency_us_mean": 6.86,
+    "checkpoint_bytes_total": 264960,
+    "latency_us_mean_incl_checkpoint": 7.7,
+    "window_closing_event_us_median": 56.6,
+    "verify_full_day_s": 0.402
+  },
+  "decomposition_mb_per_day": {
+    "raw": 36.49,
+    "binary_format_and_statehash": 31.48,
+    "signed_checkpoints": 0.27,
+    "per_record_hmac_chain": 2.76,
+    "afr_sp": 8.04,
+    "bin": 5.01,
+    "bin_cp": 5.28
+  },
+  "clean_verification_findings": {
+    "SK": 0,
+    "MASK": 0,
+    "BIN": 0,
+    "BIN_CP": 0,
+    "AFR_SP": 0
+  },
+  "tamper": [
+    {
+      "scenario": "Alter one past record",
+      "SK": true,
+      "MASK": true,
+      "BIN": false,
+      "BIN_CP": true,
+      "AFR_SP": true
+    },
+    {
+      "scenario": "Delete one record",
+      "SK": true,
+      "MASK": true,
+      "BIN": true,
+      "BIN_CP": true,
+      "AFR_SP": true
+    },
+    {
+      "scenario": "Swap two adjacent records",
+      "SK": true,
+      "MASK": true,
+      "BIN": true,
+      "BIN_CP": true,
+      "AFR_SP": true
+    },
+    {
+      "scenario": "Duplicate (replay) a record",
+      "SK": true,
+      "MASK": true,
+      "BIN": true,
+      "BIN_CP": true,
+      "AFR_SP": true
+    },
+    {
+      "scenario": "Insert a forged record",
+      "SK": true,
+      "MASK": true,
+      "BIN": true,
+      "BIN_CP": true,
+      "AFR_SP": true
+    },
+    {
+      "scenario": "Truncate the last 30 records",
+      "SK": false,
+      "MASK": false,
+      "BIN": false,
+      "BIN_CP": true,
+      "AFR_SP": true
+    },
+    {
+      "scenario": "Delete the entire log",
+      "SK": false,
+      "MASK": false,
+      "BIN": false,
+      "BIN_CP": true,
+      "AFR_SP": true
+    },
+    {
+      "scenario": "Roll back to an older consistent copy",
+      "SK": false,
+      "MASK": false,
+      "BIN": false,
+      "BIN_CP": true,
+      "AFR_SP": true
+    },
+    {
+      "scenario": "Alter a record written after the last checkpoint (power lost)",
+      "SK": null,
+      "MASK": null,
+      "BIN": false,
+      "BIN_CP": false,
+      "AFR_SP": true
+    }
+  ],
+  "tamper_detected": {
+    "SK": 5,
+    "MASK": 5,
+    "BIN": 4,
+    "BIN_CP": 8,
+    "AFR_SP": 8
+  },
+  "tamper_total": 8,
+  "tamper_detected_with_crash_tail": {
+    "BIN": 4,
+    "BIN_CP": 8,
+    "AFR_SP": 9
+  },
+  "key_compromise": {
+    "SK": true,
+    "MASK": false,
+    "BIN": "n/a (no key)",
+    "BIN_CP": "n/a (no chain key)",
+    "AFR_SP": true
+  }
+}
