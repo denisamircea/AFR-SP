@@ -1,0 +1,15 @@
+# Runs the AFR-SP CI/CD gate on the three simulated sprints.
+# Sprint 1 and 3 must pass; sprint 2 (personal field added to a log call) must be blocked.
+name: afrsp-gate
+on: [push, pull_request]
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -r requirements.txt
+      - run: python afrsp_gate.py --target demo/sprint1_ok.py
+      - run: "! python afrsp_gate.py --target demo/sprint2_bug.py"
+      - run: python afrsp_gate.py --target demo/sprint3_fix.py
