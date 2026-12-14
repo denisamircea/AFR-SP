@@ -15,7 +15,7 @@ not on a microcontroller.
 |---|---|---|
 | `afrsp_poc.py` | Selective cryptographic logger: HMAC chain, keyed StateHash, enclave-triggered signed Merkle checkpoints over SHA-256(E_t), sealed state with a monotonic counter, circular buffer, verifier (key holder and third party), 15 tamper scenarios, design tests (restart, rollback, buffer overflow, silent firmware, checkpoint deletion) and the OTA investigation | IV.D, Tables II and III |
 | `afrsp_gate.py`, `schema.json`, `demo/` | CI/CD gate: Privacy Linter and Schema Conformance Test driven by the per-field decision table (including the OTA table with STRIDE/LINDDUN reasons), plus a log-integrity test; three simulated sprints and a 20-snippet linter evaluation | IV.E, Table IV |
-| `afrsp_compare.py` | AFR-SP versus verbose logging, a simplified Schneier–Kelsey-style secure log, masking, a compact binary log with the same fields (BIN) and BIN with signed checkpoints at the same frequency (BIN+CP) | IV.F, Table V |
+| `afrsp_compare.py` | AFR-SP versus verbose logging, a simplified Schneier–Kelsey-style secure log, masking, a compact binary log with the same fields (BIN) and BIN with signed checkpoints at the same frequency (BIN+CP) | IV.F, Tables V and VII |
 | `run_all.sh` | Runs everything and writes `results/v2_*` | |
 | `results/` | Raw outputs of the runs reported in the paper | |
 
@@ -38,7 +38,6 @@ Single files can be checked with `python3 afrsp_gate.py --target demo/sprint2_bu
 
 Sizes and detection outcomes are deterministic for a given seed; timings vary by a few percent between runs.
 
-* Volume reduction of the selective format versus verbose JSON: 78.69 % (77.98 % including checkpoints).
 * None of the values of the fields designated as PII appears in the stored output. This is not a proof of
   anonymity: timestamps, sequence numbers and the device identity remain.
 * Checkpoints are 184 B (they now carry the epoch and the record count); volume reduction 78.69 % (77.96 % including checkpoints).
@@ -65,7 +64,7 @@ the comparison; the files without the prefix are from version 1 of the code. Tim
 * The Schneier–Kelsey-style baseline is a simplified re-implementation (key evolution and chaining only).
 * The Privacy Linter is a static check over Python logging calls and misses personal data that is passed
   through helper functions or intermediate variables.
-* The GitHub Actions workflow in `.github/workflows/` has not been run on a hosted runner at the time of writing.
+* The GitHub Actions workflow in `.github/workflows/` ran successfully on a hosted runner.
 
 ## License
 
